@@ -21,17 +21,39 @@ def test_available_spectra_depend_on_channels() -> None:
     assert spectra.available(["energy", "roi1_1"]) == []  # no i0
 
 
+def test_dead_time_corrected_spectra_need_every_elements_dtf() -> None:
+    sdd = ["energy", "i0", "roi1_1", "roi1_2", "roi2_1", "DTF_1"]
+    assert spectra.available(sdd) == ["sdd_roi1", "sdd_roi2", "sdd_roi2_dtc"]  # no DTF_2
+    assert spectra.available([*sdd, "DTF_2"]) == [
+        "sdd_roi1",
+        "sdd_roi1_dtc",
+        "sdd_roi2",
+        "sdd_roi2_dtc",
+    ]
+
+
+def test_default_spectrum_prefers_dead_time_corrected() -> None:
+    assert spectra.default_spectrum("transmission_sdd", ["i0", "roi1_1"]) == "sdd_roi1"
+    assert spectra.default_spectrum("transmission_sdd", ["i0", "roi1_1", "DTF_1"]) == "sdd_roi1_dtc"
+    assert spectra.default_spectrum("transmission", ["i0", "i1", "roi1_1"]) == "sample_trans"
+    assert spectra.default_spectrum("transmission", ["i0", "roi1_1"]) == "sdd_roi1"
+
+
 def test_compute_spectra() -> None:
     c = {
         "i0": np.array([2.0, 4.0]),
         "i1": np.array([1.0, 0.0]),
         "roi1_1": np.array([1.0, 1.0]),
         "roi1_2": np.array([3.0, 1.0]),
+        "DTF_1": np.array([1.0, 2.0]),
+        "DTF_2": np.array([2.0, 1.0]),
     }
     trans = spectra.compute("sample_trans", c)
     assert math.isclose(trans[0], math.log(2))
     assert math.isnan(trans[1])  # i1 = 0
     assert list(spectra.compute("sdd_roi1", c)) == [2.0, 0.5]
+    # (1·1 + 3·2) / 2 and (1·2 + 1·1) / 4
+    assert list(spectra.compute("sdd_roi1_dtc", c)) == [3.5, 0.75]
     assert spectra.to_list(trans)[1] is None
 
 

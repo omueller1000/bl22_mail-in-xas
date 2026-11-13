@@ -4,7 +4,7 @@ How the beamline control software (C#) talks to the mail-in XAS portal backend. 
 developer (or an AI assistant) working in the control-software code base who has **no access to
 the portal's source**. The authoritative contract is the backend code
 (`backend/app/instrument/routes.py`, `backend/app/data/models.py`) and requirements §6.3, §10.2
-and §11.1; this guide summarises them as of portal **v2.5.1**.
+and §11.1; this guide summarises them as of portal **v2.6.0**.
 
 ---
 
@@ -38,7 +38,7 @@ never changes anything else (owners, samples, measurement settings, storage slot
   directly. Requests through the public `www-ssrl.slac.stanford.edu` proxy get **403**.
 - Dev and production have **separate databases and separate API keys**. Test against dev first.
 - `GET /health` → `200 {"status": "ok", "database": "ok", "environment": "production",
-  "version": "2.5.1"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
+  "version": "2.6.0"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
   start-up connectivity check and for logging the portal version.
 
 ### Authentication
@@ -232,8 +232,10 @@ Body:
     { "name": "i2",      "unit": "V",        "values": [0.18, 0.18, 0.18] },
     { "name": "fy",      "unit": "V",        "values": [0.002, 0.002, 0.002] },
     { "name": "roi1_1",  "unit": "counts/s", "values": [1500, 1510, 1490] },
+    { "name": "ICR_1",   "unit": "counts/s", "values": [52000, 52100, 51900] },
     { "name": "OCR_1",   "unit": "counts/s", "values": [50000, 50100, 49900] },
-    { "name": "LiveTime_1", "unit": "s",     "values": [0.98, 0.98, 0.98] }
+    { "name": "LiveTime_1", "unit": "s",     "values": [0.98, 0.98, 0.98] },
+    { "name": "DTF_1",   "unit": "",         "values": [1.04, 1.04, 1.04] }
   ]
 }
 ```
@@ -247,8 +249,9 @@ Response **201**:
   "measured": { "technique": "exafs", "element": "Fe", "edge": "K",
                 "detection": "transmission_sdd", "beam": "unfocused" },
   "points": 3,
-  "channels": ["energy", "encoder", "i0", "i1", "i2", "fy", "roi1_1", "OCR_1", "LiveTime_1"],
-  "spectra": ["sample_trans", "ref_trans", "fy_norm", "sdd_roi1"],
+  "channels": ["energy", "encoder", "i0", "i1", "i2", "fy", "roi1_1", "ICR_1", "OCR_1",
+               "LiveTime_1", "DTF_1"],
+  "spectra": ["sample_trans", "ref_trans", "fy_norm", "sdd_roi1", "sdd_roi1_dtc"],
   "uploaded_at": "2026-10-18T10:02:13Z"
 }
 ```
@@ -272,14 +275,19 @@ Expected channels (the set is not fixed; the portal stores whatever is sent):
 | `encoder` | counts | always |
 | `i0`, `i1`, `i2` | V | always |
 | `fy` | V | always (PIPS photodiode) |
-| `roi1_n`, `roi2_n` | counts/s | with SDD; n = detector element (1, 2, …) |
-| `OCR_n` | counts/s | with SDD |
+| `roi1_n`, `roi2_n` | counts/s | with SDD; n = detector element (1, 2, …); **not** dead-time corrected |
+| `ICR_n` | counts/s | with SDD (input count rate) |
+| `OCR_n` | counts/s | with SDD (output count rate) |
 | `LiveTime_n` | s | with SDD |
+| `DTF_n` | – (empty unit) | with SDD (dead-time factor) |
 
 Send all analog channels even when they carry no useful signal. **The names matter**: the data
 viewer derives spectra from them — `ln(i0/i1)` needs `i0`,`i1`; `ln(i1/i2)` needs `i1`,`i2`;
 `fy/i0` needs `fy`,`i0`; Σ`roi1_n`/`i0` needs `i0` and at least one `roi1_<n>` (same for
-`roi2`). SDD data must already be **dead-time corrected**.
+`roi2`). Send the ROI rates **uncorrected**, with `ICR_n`, `OCR_n`, `LiveTime_n` and `DTF_n` for
+every element n that has ROI channels. The portal multiplies each `roi1_n`/`roi2_n` by `DTF_n`
+for the dead-time corrected spectra `sdd_roi1_dtc`/`sdd_roi2_dtc`; these exist only if **every**
+element with ROI channels has its `DTF_n`.
 
 The portal takes frame, position, sample, owner and the measurement settings from its own
 database at upload time, never from the upload. Raw data is **immutable** — there is no update

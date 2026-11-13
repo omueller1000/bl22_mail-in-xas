@@ -480,9 +480,11 @@ Upload rules:
 | `encoder` | counts | always |
 | `i0`, `i1`, `i2` | V | always |
 | `fy` | V | always (PIPS photodiode) |
-| `roi1_n`, `roi2_n` | counts/s | with SDD; n = detector element |
-| `OCR_n` | counts/s | with SDD |
+| `roi1_n`, `roi2_n` | counts/s | with SDD; n = detector element; **not** dead-time corrected |
+| `ICR_n` | counts/s | with SDD (input count rate) |
+| `OCR_n` | counts/s | with SDD (output count rate) |
 | `LiveTime_n` | s | with SDD |
+| `DTF_n` | – | with SDD (dead-time factor of element n) |
 
 The channel set is not fixed; the backend stores whatever named channels are sent.
 
@@ -499,7 +501,7 @@ All analog channels are always recorded, even when they carry no meaningful sign
   5. **Fourier transform** χ(R) (magnitude, real and imaginary part) with a Hanning window: k from 2 Å⁻¹ to 1 Å⁻¹ before the end of the data, taper dk = 1 Å⁻¹, R up to 8 Å.
 - **Parameters:** the defaults are collected in one class in the code (`backend/app/processing/parameters.py`). Admins can change the scientific ones (ranges, polynomial orders, R_bkg, k-weights, FT window) on **Admin → XAS parameters**, with allowed ranges, Apply and Restore defaults; only values that differ from the defaults are stored, and changes apply to all users immediately (no restart). Technical settings (k grid, FFT size, plotted ranges) are changed in the code only. No history of changes is kept. The parameters used are shown with every result and written into the headers of exported files.
 - If a step is not possible (e.g. a XANES scan has no post-edge or EXAFS region), the steps before it are still shown, with the reason.
-- Dead-time: SDD data is assumed to be dead-time corrected already (open item 3).
+- Dead-time: the ROI rates arrive uncorrected; the instrument also sends `ICR_n`, `OCR_n`, `LiveTime_n` and the dead-time factor `DTF_n` per element. The portal corrects with `DTF_n` (§11.3).
 
 ### 11.3 Derived spectra (computed on request by the backend, not stored)
 
@@ -509,7 +511,11 @@ All analog channels are always recorded, even when they carry no meaningful sign
 | `ref_trans` | ln(i1 / i2) |
 | `fy_norm` | fy / i0 |
 | `sdd_roi1` | Σₙ roi1_n / i0 |
+| `sdd_roi1_dtc` | Σₙ roi1_n · DTF_n / i0 (dead-time corrected) |
 | `sdd_roi2` | Σₙ roi2_n / i0 |
+| `sdd_roi2_dtc` | Σₙ roi2_n · DTF_n / i0 (dead-time corrected) |
+
+- **Dead-time correction:** `DTF_n` (usually > 1) multiplied by the ROI rate of element n gives the corrected rate. A corrected spectrum exists only if every element with ROI channels has its `DTF_n`. Where it exists, it is the default: the export processes it, and the data viewer opens on it, with a **Dead-time correction** switch to show the uncorrected spectrum instead (may change later).
 
 - **Merge:** within **one batch** only, over the sweeps the user selects (or all sweeps of the batch). Sweeps are linearly interpolated onto the first selected sweep's energy grid, within the range all of them cover, and averaged. Merged data is neither stored nor exported.
 
@@ -595,7 +601,7 @@ SLAC's reverse proxy (HAProxy, load balanced) terminates TLS and forwards
 |---|---|---|
 | 1 | ORCID: production Public API client registered under the project lead's personal ORCID account for now (handover plan needed if ownership changes; SLAC institutional membership may be considered later). A sandbox client (sandbox.orcid.org) is used for local development with an `http://localhost` callback, believed to be accepted by the sandbox; confirm at registration. | Production client registered (2026-10-15, redirect URI `https://www-ssrl.slac.stanford.edu/mail-in-xas/api/auth/orcid/callback`); credentials kept by the project lead for the production `.env` |
 | 2 | MongoDB backups: who, how often, where. | TBD |
-| 3 | SDD dead-time: ROI rates are **not** dead-time corrected (confirmed 2026-10-17); a correction using OCR/LiveTime is needed. | Later |
+| 3 | SDD dead-time: ROI rates are **not** dead-time corrected (confirmed 2026-10-17). The instrument sends `ICR_n`, `OCR_n`, `LiveTime_n` and the dead-time factor `DTF_n` per element (§11.1, decided 2026-11-12); the portal corrects with `DTF_n` (§11.3, v2.6.0). | Done |
 | 4 | Email notifications: specified in §6.8 and §4.3. Slack notifications for staff. | Email decided; Slack later |
 | 5 | Processed XDI files: `…_proc_mu.xdi`, `…_proc_chi.xdi` and `…_proc_chir.xdi` (§11.5). | Decided |
 | 10 | Energy alignment (e.g. to the reference ln(i1/i2)) and user-adjustable processing parameters. | Later |

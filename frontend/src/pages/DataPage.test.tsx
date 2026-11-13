@@ -63,6 +63,11 @@ function sweep(sweepNo: number, batch = 1, overrides: Partial<SweepInfo> = {}): 
   };
 }
 
+function sddSweep(channels: string[], spectra: string[]): SweepInfo {
+  const s = sweep(1);
+  return { ...s, measured: { ...s.measured, detection: "transmission_sdd" }, channels, spectra };
+}
+
 const CURVE = { x: [1, 2, 3], y: [0.1, 0.2, 0.3] };
 
 function processedResult(sweeps: number[], problems: string[] = []) {
@@ -175,6 +180,25 @@ describe("DataPage", () => {
 
     await user.click(screen.getByRole("switch", { name: /all sweeps/ }));
     expect(await screen.findByTestId("chart")).toHaveTextContent(/: Merged, all \(2\)$/);
+  });
+
+  it("switches the SDD spectrum between dead-time corrected and uncorrected", async () => {
+    const fetchMock = renderPage([
+      sddSweep(["energy", "i0", "roi1_1", "DTF_1"], ["sdd_roi1", "sdd_roi1_dtc"]),
+    ]);
+    const user = userEvent.setup();
+    expect(await screen.findByText("Σ roi1·DTF/i0: Sweep 1")).toBeInTheDocument();
+    expect(requested(fetchMock)).toContain("/sweeps/sw1/curve?view=spectrum&name=sdd_roi1_dtc");
+
+    await user.click(screen.getByRole("switch", { name: "Dead-time correction" }));
+    expect(await screen.findByText("Σ roi1/i0: Sweep 1")).toBeInTheDocument();
+    expect(requested(fetchMock)).toContain("/sweeps/sw1/curve?view=spectrum&name=sdd_roi1");
+  });
+
+  it("offers no dead-time correction without the factors", async () => {
+    renderPage([sddSweep(["energy", "i0", "roi1_1"], ["sdd_roi1"])]);
+    expect(await screen.findByText("Σ roi1/i0: Sweep 1")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Dead-time correction" })).not.toBeInTheDocument();
   });
 
   it("opens on the position of the sample given in the link", async () => {

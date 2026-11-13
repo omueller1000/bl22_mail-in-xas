@@ -36,6 +36,8 @@ import { PageLoader } from "../auth/guards";
 import { Chart, type Trace } from "../data/Chart";
 import {
   axisLabels,
+  baseSpectra,
+  DEAD_TIME_SUFFIX,
   defaultSpectrum,
   PROCESSED_VIEWS,
   SPECTRUM_LABELS,
@@ -147,6 +149,7 @@ function Viewer({
 
   const [viewChoice, setView] = useState<ViewKind>("spectrum");
   const [spectrumChoice, setSpectrum] = useState<string | null>(null);
+  const [deadTime, setDeadTime] = useState(true);
   const [channelChoice, setChannel] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   // Two merges: of all sweeps in the batch (whatever is checked) and of the checked ones.
@@ -158,10 +161,15 @@ function Viewer({
   // Without a derived spectrum only raw signals can be shown (and nothing processed).
   const view: ViewKind = first.spectra.length ? viewChoice : "raw";
   const processedView = PROCESSED_VIEWS.includes(view);
-  const spectrum =
-    spectrumChoice && first.spectra.includes(spectrumChoice)
+  const spectrumOptions = baseSpectra(first);
+  const baseSpectrum =
+    spectrumChoice && spectrumOptions.includes(spectrumChoice)
       ? spectrumChoice
       : defaultSpectrum(first);
+  // The dead-time corrected variant, if every sweep of the batch has the factors (DTF_n) for it.
+  const corrected = baseSpectrum ? baseSpectrum + DEAD_TIME_SUFFIX : undefined;
+  const canCorrect = !!corrected && inBatch.every((s) => s.spectra.includes(corrected));
+  const spectrum = canCorrect && deadTime ? corrected : baseSpectrum;
   const channel = channelChoice && channels.includes(channelChoice) ? channelChoice : channels[0];
   const name = view === "raw" ? channel : spectrum;
   const spec: CurveSpec | null =
@@ -269,11 +277,19 @@ function Viewer({
         {view !== "raw" && first.spectra.length > 0 && (
           <Select
             aria-label="Spectrum"
-            data={first.spectra.map((s) => ({ value: s, label: SPECTRUM_LABELS[s] ?? s }))}
-            value={spectrum ?? null}
+            data={spectrumOptions.map((s) => ({ value: s, label: SPECTRUM_LABELS[s] ?? s }))}
+            value={baseSpectrum ?? null}
             onChange={setSpectrum}
             allowDeselect={false}
             w={300}
+          />
+        )}
+        {view !== "raw" && canCorrect && (
+          <Switch
+            label="Dead-time correction"
+            checked={deadTime}
+            onChange={(e) => setDeadTime(e.currentTarget.checked)}
+            mb={8}
           />
         )}
         {view === "raw" && (
