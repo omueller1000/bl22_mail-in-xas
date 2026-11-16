@@ -15,11 +15,13 @@ interface ChartProps {
   traces: Trace[];
   xLabel: string;
   yLabel: string;
+  /** Above the plot; part of the chart, so also in its PNG download. */
+  title?: string;
   height?: number;
 }
 
 /** A line chart with zoom and pan. Plotly (about 1 MB) is loaded only when a chart is shown. */
-export function Chart({ traces, xLabel, yLabel, height = 460 }: ChartProps) {
+export function Chart({ traces, xLabel, yLabel, title, height = 460 }: ChartProps) {
   const element = useRef<HTMLDivElement>(null);
   const dark = useComputedColorScheme("light") === "dark";
 
@@ -53,7 +55,8 @@ export function Chart({ traces, xLabel, yLabel, height = 460 }: ChartProps) {
         })),
         {
           height,
-          margin: { l: 60, r: 20, t: 10, b: 50 },
+          margin: { l: 60, r: 20, t: title ? 40 : 10, b: 50 },
+          ...(title && { title: { text: title, font: { size: 14 } } }),
           paper_bgcolor: "rgba(0,0,0,0)",
           plot_bgcolor: "rgba(0,0,0,0)",
           font: { color: text },
@@ -68,7 +71,7 @@ export function Chart({ traces, xLabel, yLabel, height = 460 }: ChartProps) {
     return () => {
       cancelled = true;
     };
-  }, [traces, xLabel, yLabel, height, dark]);
+  }, [traces, xLabel, yLabel, title, height, dark]);
 
   useEffect(() => {
     const el = element.current;

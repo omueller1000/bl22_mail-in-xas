@@ -11,8 +11,8 @@ import { DataPage } from "./DataPage";
 
 // Plotly does not run in jsdom; show what would be plotted instead.
 vi.mock("../data/Chart", () => ({
-  Chart: ({ traces, yLabel }: { traces: Trace[]; yLabel: string }) => (
-    <div data-testid="chart">
+  Chart: ({ traces, yLabel, title }: { traces: Trace[]; yLabel: string; title?: string }) => (
+    <div data-testid="chart" title={title}>
       {yLabel}: {traces.map((t) => t.name).join(", ")}
     </div>
   ),
@@ -141,6 +141,10 @@ describe("DataPage", () => {
     const started = { time_stamp_0: "2026-11-13_13-47-27" };
     const fetchMock = renderPage([sweep(1), sweep(2, 2, started), sweep(3, 2)]);
     expect(await screen.findByText("ln(i0/i1): Sweep 2, Sweep 3")).toBeInTheDocument();
+    expect(screen.getByTestId("chart")).toHaveAttribute(
+      "title",
+      "exafs · Cu K · transmission · unfocused — CuO",
+    );
     expect(requested(fetchMock)).toContain("/sweeps/sw2/curve?view=spectrum&name=sample_trans");
     expect(screen.getByRole("link", { name: /Download all/ })).toHaveAttribute(
       "href",

@@ -380,7 +380,13 @@ function Viewer({
             ) : metadataView ? (
               <MetadataTable sweeps={shown} details={details.data} />
             ) : (
-              <Chart traces={traces} xLabel={xLabel} yLabel={yLabel} height={PLOT_HEIGHT} />
+              <Chart
+                traces={traces}
+                xLabel={xLabel}
+                yLabel={yLabel}
+                title={`${describeMeasurement(first.measured, options)} — ${sampleNames[first.position] ?? "sample"}`}
+                height={PLOT_HEIGHT}
+              />
             )}
           </Card>
         </Grid.Col>
@@ -494,7 +500,7 @@ function MeasurementTable({
               key === selected
                 ? "var(--mantine-color-blue-light)"
                 : group % 2 === 1
-                  ? "var(--mantine-color-default-hover)"
+                  ? "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
                   : undefined;
             return (
               <Table.Tr

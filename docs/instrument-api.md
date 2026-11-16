@@ -4,7 +4,7 @@ How the beamline control software (C#) talks to the mail-in XAS portal backend. 
 developer (or an AI assistant) working in the control-software code base who has **no access to
 the portal's source**. The authoritative contract is the backend code
 (`backend/app/instrument/routes.py`, `backend/app/data/models.py`) and requirements §6.3, §10.2
-and §11.1; this guide summarises them as of portal **v2.7.0**.
+and §11.1; this guide summarises them as of portal **v2.7.1**.
 
 ---
 
@@ -38,7 +38,7 @@ never changes anything else (owners, samples, measurement settings, storage slot
   directly. Requests through the public `www-ssrl.slac.stanford.edu` proxy get **403**.
 - Dev and production have **separate databases and separate API keys**. Test against dev first.
 - `GET /health` → `200 {"status": "ok", "database": "ok", "environment": "production",
-  "version": "2.7.0"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
+  "version": "2.7.1"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
   start-up connectivity check and for logging the portal version.
 
 ### Authentication
