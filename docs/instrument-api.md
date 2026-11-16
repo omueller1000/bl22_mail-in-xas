@@ -4,7 +4,7 @@ How the beamline control software (C#) talks to the mail-in XAS portal backend. 
 developer (or an AI assistant) working in the control-software code base who has **no access to
 the portal's source**. The authoritative contract is the backend code
 (`backend/app/instrument/routes.py`, `backend/app/data/models.py`) and requirements §6.3, §10.2
-and §11.1; this guide summarises them as of portal **v2.6.0**.
+and §11.1; this guide summarises them as of portal **v2.7.0**.
 
 ---
 
@@ -38,7 +38,7 @@ never changes anything else (owners, samples, measurement settings, storage slot
   directly. Requests through the public `www-ssrl.slac.stanford.edu` proxy get **403**.
 - Dev and production have **separate databases and separate API keys**. Test against dev first.
 - `GET /health` → `200 {"status": "ok", "database": "ok", "environment": "production",
-  "version": "2.6.0"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
+  "version": "2.7.0"}`; `503` with `"database": "unreachable"` if MongoDB is down. Useful as a
   start-up connectivity check and for logging the portal version.
 
 ### Authentication
@@ -264,7 +264,9 @@ Validation (→ 422):
   length**; an **`energy`** channel (eV) is required.
 - `metadata`: any JSON object (free-form, stored as is). Put in at least what was actually
   measured, encoder calibration, crystal lattice spacing, ADC-to-voltage calibration, and the
-  SDD ROI bin start and width per ROI (integers).
+  SDD ROI bin start and width per ROI (integers). Recommended: `time_stamp_0`, the sweep's start
+  as beamline local time `yyyy-mm-dd_HH-MM-ss` (e.g. `2026-11-13_13-47-27`); the data viewer
+  shows the first sweep's value as the batch's start.
 - Numbers must be finite: **no NaN or Infinity** (not valid JSON).
 
 Expected channels (the set is not fixed; the portal stores whatever is sent):

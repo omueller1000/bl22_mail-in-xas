@@ -4,7 +4,6 @@ import {
   api,
   API_BASE_URL,
   type DataView,
-  type PlotCurve,
   type SweepInfo,
   unwrap,
 } from "./client";
@@ -37,8 +36,22 @@ export function useSweepDetail(sweepId: string | null) {
   });
 }
 
-// Stable across renders, so the combined result only changes when a curve does.
-function combineCurves(results: UseQueryResult<PlotCurve>[]) {
+/** The metadata of several sweeps, each loaded on its own (only when shown). */
+export function useSweepDetails(sweeps: SweepInfo[], enabled: boolean) {
+  return useQueries({
+    combine: combineResults,
+    queries: sweeps.map((sweep) => ({
+      queryKey: ["data", "sweep", sweep.id],
+      queryFn: async () =>
+        unwrap(await api.GET("/sweeps/{sweep_id}", { params: { path: { sweep_id: sweep.id } } })),
+      enabled,
+      staleTime,
+    })),
+  });
+}
+
+// Stable across renders, so the combined result only changes when one of the results does.
+function combineResults<T>(results: UseQueryResult<T>[]) {
   return {
     data: results.map((r) => r.data),
     isLoading: results.some((r) => r.isLoading),
@@ -49,7 +62,7 @@ function combineCurves(results: UseQueryResult<PlotCurve>[]) {
 /** One curve per sweep, each loaded on its own (only when shown). */
 export function useSweepCurves(sweeps: SweepInfo[], spec: CurveSpec | null) {
   return useQueries({
-    combine: combineCurves,
+    combine: combineResults,
     queries: sweeps.map((sweep) => ({
       queryKey: ["data", "curve", sweep.id, spec?.view, spec?.name],
       queryFn: async () =>

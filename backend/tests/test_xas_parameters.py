@@ -1,7 +1,5 @@
 """Admin page for the XAS processing parameters (app.processing.settings)."""
 
-import io
-import zipfile
 from typing import Any
 
 import pytest
@@ -81,7 +79,7 @@ async def test_invalid_values_are_refused(
     assert message in response.json()["detail"]
 
 
-async def test_changes_apply_to_processing_and_export(
+async def test_changes_apply_to_processing(
     client: AsyncClient, raw_db: Any, instrument: AsyncClient
 ) -> None:
     ready = await exafs_frame(client, raw_db, instrument)
@@ -93,10 +91,3 @@ async def test_changes_apply_to_processing_and_export(
     result = await client.get(process, params={"spectrum": "sample_trans", "sweeps": [1]})
     assert result.json()["parameters"]["rbkg"] == 1.3
     assert result.json()["parameters"]["ft_kmin"] == 3
-
-    archive = zipfile.ZipFile(
-        io.BytesIO((await client.get(f"{API}/frames/{ready['code']}/export.zip")).content)
-    )
-    header = archive.read(next(n for n in archive.namelist() if "_proc_chi." in n)).decode()
-    assert "# Processing.rbkg: 1.3" in header
-    assert "# Processing.ft_kmin: 3.0" in header

@@ -2350,6 +2350,8 @@ export interface components {
              * Format: date-time
              */
             uploaded_at: string;
+            /** Time Stamp 0 */
+            time_stamp_0?: string | null;
         };
         /**
          * SweepUpload

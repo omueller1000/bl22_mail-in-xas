@@ -138,15 +138,30 @@ describe("DataPage", () => {
   });
 
   it("plots the latest batch's sweeps with the spectrum matching the detection", async () => {
-    const fetchMock = renderPage([sweep(1), sweep(2, 2), sweep(3, 2)]);
+    const started = { time_stamp_0: "2026-11-13_13-47-27" };
+    const fetchMock = renderPage([sweep(1), sweep(2, 2, started), sweep(3, 2)]);
     expect(await screen.findByText("ln(i0/i1): Sweep 2, Sweep 3")).toBeInTheDocument();
     expect(requested(fetchMock)).toContain("/sweeps/sw2/curve?view=spectrum&name=sample_trans");
     expect(screen.getByRole("link", { name: /Download all/ })).toHaveAttribute(
       "href",
       expect.stringContaining("/frames/ABCD-EFGH/export.zip"),
     );
-    // Metadata of the first sweep in the batch.
-    expect(await screen.findByText("lattice_spacing")).toBeInTheDocument();
+    // One table row per batch, started at its first sweep's time stamp; the latest is selected.
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Left-ACuOexafs · Cu K · transmission · unfocused1—",
+      "exafs · Cu K · transmission · unfocused22026-11-13 13:47:27",
+    ]);
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("plots the batch of the clicked table row", async () => {
+    const fetchMock = renderPage([sweep(1), sweep(2, 2), sweep(3, 2)]);
+    const user = userEvent.setup();
+    await screen.findByText(/: Sweep 2, Sweep 3$/);
+    await user.click(screen.getAllByRole("row")[1]!);
+    expect(await screen.findByText(/: Sweep 1$/)).toBeInTheDocument();
+    expect(requested(fetchMock)).toContain("/sweeps/sw1/curve?view=spectrum&name=sample_trans");
   });
 
   it("toggles sweeps and shows the merged curves", async () => {
@@ -244,6 +259,22 @@ describe("DataPage", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Imaginary part" }));
     expect(await screen.findByText(/\|χ\(R\)\|, Im χ\(R\)$/)).toBeInTheDocument();
+  });
+
+  it("shows the metadata of the checked sweeps instead of the plot", async () => {
+    renderPage([sweep(1), sweep(2), sweep(3)]);
+    const user = userEvent.setup();
+    await screen.findByTestId("chart");
+    await user.click(screen.getByRole("checkbox", { name: "Sweep 2" }));
+    await user.click(screen.getByRole("radio", { name: "Meta Data" }));
+
+    expect(await screen.findByRole("columnheader", { name: "Sweep 3" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Sweep 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Sweep 2" })).not.toBeInTheDocument();
+    const row = screen.getByRole("cell", { name: "lattice_spacing" }).closest("tr")!;
+    expect(row).toHaveTextContent("lattice_spacing1.921.92");
+    expect(screen.queryByTestId("chart")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Spectrum" })).not.toBeInTheDocument();
   });
 
   it("shows the FT window with chi(k)", async () => {

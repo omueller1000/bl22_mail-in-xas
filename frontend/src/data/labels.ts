@@ -1,7 +1,7 @@
 import type { SweepInfo } from "../api/client";
 
-/** Data viewer views: measured curves, and the processing of the selected spectrum. */
-export type ViewKind = "spectrum" | "raw" | "mu" | "chi" | "chir";
+/** Data viewer views: measured curves, the processing of the selected spectrum, metadata. */
+export type ViewKind = "spectrum" | "raw" | "mu" | "chi" | "chir" | "metadata";
 
 export const PROCESSED_VIEWS: ViewKind[] = ["mu", "chi", "chir"];
 
@@ -30,6 +30,7 @@ export const VIEW_LABELS: Record<ViewKind, string> = {
   mu: "μ(E)",
   chi: "χ(k)",
   chir: "χ(R)",
+  metadata: "Meta Data",
 };
 
 /** The spectrum that matches the detection mode, if the data has it (§11.1). */

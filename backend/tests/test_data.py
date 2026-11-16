@@ -40,6 +40,7 @@ async def measured_frame(
     await instrument.post(url, json=sweep(1, 1))
     second = sweep(1, 2)
     second["channels"][2]["values"] = [0.25] * 5  # i1
+    second["metadata"]["time_stamp_0"] = "2026-11-13_13-47-27"
     await instrument.post(url, json=second)
     await instrument.post(url, json=sweep(2, 3))
     await login_as(client, orcid(1))
@@ -70,6 +71,7 @@ async def test_list_sweeps(client: AsyncClient, raw_db: Any, instrument: AsyncCl
     assert first["channels"] == ["energy", "i0", "i1"]
     assert first["spectra"] == ["sample_trans"]
     assert first["measured"]["element"] == "Cu"
+    assert [s["time_stamp_0"] for s in listed] == [None, "2026-11-13_13-47-27", None]
 
 
 async def test_sweep_detail_and_curves(
@@ -189,27 +191,14 @@ async def test_export_zip(client: AsyncClient, raw_db: Any, instrument: AsyncCli
     assert response.headers["content-type"] == "application/zip"
     assert f"{ready['code']}.zip" in response.headers["content-disposition"]
 
+    # The measured data only: one file per sweep, no processing.
     archive = zipfile.ZipFile(io.BytesIO(response.content))
     stem = f"Left-A_CuO/{ready['code']}_1_Left-A_Cu_K_EXAFS_1"
-    assert archive.namelist() == [
-        f"{stem}_{n:03d}{kind}.xdi"
-        for n in (1, 2, 3)
-        for kind in ("", "_proc_mu", "_proc_chi", "_proc_chir")
-    ]
-    text = archive.read(f"{stem}_001_proc_mu.xdi").decode()
-    assert "# Processing.e0: 8979.0" in text
-    assert "# Processing.spectrum: sample_trans" in text
-    assert "# Column.5: background" in text
+    assert archive.namelist() == [f"{stem}_{n:03d}.xdi" for n in (1, 2, 3)]
+    text = archive.read(f"{stem}_001.xdi").decode()
+    assert "# Column.3: i1 counts" in text
     assert "# Sample.name: CuO" in text
-
-
-async def test_export_skips_processing_that_is_not_possible(
-    client: AsyncClient, raw_db: Any, instrument: AsyncClient
-) -> None:
-    ready = await measured_frame(client, raw_db, instrument)  # tiny sweeps
-    response = await client.get(f"{API}/frames/{ready['code']}/export.zip")
-    names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
-    assert len(names) == 3 and not any("_proc_" in n for n in names)
+    assert "Processing." not in text
 
 
 async def test_export_without_data(

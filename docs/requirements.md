@@ -494,12 +494,12 @@ All analog channels are always recorded, even when they carry no meaningful sign
 
 - **Input:** the spectrum selected in the viewer (§11.3; by default the one matching the detection mode) of the checked sweeps of one batch. One sweep is processed as is; **several are merged first** and the merge is processed.
 - **Steps:**
-  1. **E0** from the X-Ray Data Booklet table (https://xdb.lbl.gov) for the measurement's element and edge, plus the **E0 shift** parameter (default 0 eV, −100 to +100 eV on Admin → XAS Parameters, applies to all measurements). Not derived from the data; energy alignment comes later. The data viewer and the export headers state the tabulated value and the shift.
+  1. **E0** from the X-Ray Data Booklet table (https://xdb.lbl.gov) for the measurement's element and edge, plus the **E0 shift** parameter (default 0 eV, −100 to +100 eV on Admin → XAS Parameters, applies to all measurements). Not derived from the data; energy alignment comes later. The data viewer states the tabulated value and the shift.
   2. **Normalisation:** pre-edge quadratic polynomial from 10 eV after the start of the spectrum to 40 eV below E0; post-edge cubic polynomial from 150 eV above E0 to 10 eV before the end; edge step = post-edge minus pre-edge at E0.
   3. **Background removal** (AUTOBK-like): a cubic spline in k whose coefficients minimise the Fourier components of χ below R_bkg = 1 Å.
   4. **χ(k)**, shown k²-weighted.
   5. **Fourier transform** χ(R) (magnitude, real and imaginary part) with a Hanning window: k from 2 Å⁻¹ to 1 Å⁻¹ before the end of the data, taper dk = 1 Å⁻¹, R up to 8 Å.
-- **Parameters:** the defaults are collected in one class in the code (`backend/app/processing/parameters.py`). Admins can change the scientific ones (ranges, polynomial orders, R_bkg, k-weights, FT window) on **Admin → XAS parameters**, with allowed ranges, Apply and Restore defaults; only values that differ from the defaults are stored, and changes apply to all users immediately (no restart). Technical settings (k grid, FFT size, plotted ranges) are changed in the code only. No history of changes is kept. The parameters used are shown with every result and written into the headers of exported files.
+- **Parameters:** the defaults are collected in one class in the code (`backend/app/processing/parameters.py`). Admins can change the scientific ones (ranges, polynomial orders, R_bkg, k-weights, FT window) on **Admin → XAS parameters**, with allowed ranges, Apply and Restore defaults; only values that differ from the defaults are stored, and changes apply to all users immediately (no restart). Technical settings (k grid, FFT size, plotted ranges) are changed in the code only. No history of changes is kept. The parameters used are shown with every result.
 - If a step is not possible (e.g. a XANES scan has no post-edge or EXAFS region), the steps before it are still shown, with the reason.
 - Dead-time: the ROI rates arrive uncorrected; the instrument also sends `ICR_n`, `OCR_n`, `LiveTime_n` and the dead-time factor `DTF_n` per element. The portal corrects with `DTF_n` (§11.3).
 
@@ -515,22 +515,22 @@ All analog channels are always recorded, even when they carry no meaningful sign
 | `sdd_roi2` | Σₙ roi2_n / i0 |
 | `sdd_roi2_dtc` | Σₙ roi2_n · DTF_n / i0 (dead-time corrected) |
 
-- **Dead-time correction:** `DTF_n` (usually > 1) multiplied by the ROI rate of element n gives the corrected rate. A corrected spectrum exists only if every element with ROI channels has its `DTF_n`. Where it exists, it is the default: the export processes it, and the data viewer opens on it, with a **Dead-time correction** switch to show the uncorrected spectrum instead (may change later).
+- **Dead-time correction:** `DTF_n` (usually > 1) multiplied by the ROI rate of element n gives the corrected rate. A corrected spectrum exists only if every element with ROI channels has its `DTF_n`. Where it exists, it is the default: the data viewer opens on it, with a **Dead-time correction** switch to show the uncorrected spectrum instead (may change later).
 
 - **Merge:** within **one batch** only, over the sweeps the user selects (or all sweeps of the batch). Sweeps are linearly interpolated onto the first selected sweep's energy grid, within the range all of them cover, and averaged. Merged data is neither stored nor exported.
 
 ### 11.4 Data viewer (user)
 
-1. Select frame → position → measurement → batch.
+1. Select frame, then a row of the **measurement table** below the plot: one row per measurement and batch, grouped by location (every other location shaded; location and sample shown on the group's first row only). Columns: Location, Sample, Measurement, Sweeps (in the batch), Started (`time_stamp_0` of the batch's first sweep, beamline local time as sent, shown as `yyyy-mm-dd HH:MM:ss`). Opens on the last batch of the first measurement (or of the sample given in the link).
 2. Choose view:
-   - **Raw signals:** any individual channel (e.g. `i0`, `i1`, `fy`, `roi1_3`) vs energy,
    - **Spectra:** derived spectra (§11.3),
+   - **Raw signals:** any individual channel (e.g. `i0`, `i1`, `fy`, `roi1_3`) vs energy,
    - **μ(E)** (raw, not normalised) with the pre-edge, post-edge and background curves, each can be shown or hidden; the pre-edge line is drawn over the whole energy range (as in Athena), the post-edge line from 50 eV below E0,
    - **χ(k)** (k²-weighted),
-   - **χ(R)**: magnitude, optionally real and imaginary part.
+   - **χ(R)**: magnitude, optionally real and imaginary part,
+   - **Meta Data:** in place of the plot (same size), a table of what was measured, the number of points and the uploaded metadata, one column per checked sweep.
 3. Spectra and raw signals: all sweeps of the selected measurement/batch are overlaid; sweeps can be toggled; the merge of all sweeps and the merge of the checked sweeps can be shown.
-4. μ(E), χ(k), χ(R): the processing (§11.2) of the checked sweep, or of the merge of the checked sweeps.
-5. Metadata of each sweep, and E0, edge step and processing parameters, are shown alongside.
+4. μ(E), χ(k), χ(R): the processing (§11.2) of the checked sweep, or of the merge of the checked sweeps; E0, edge step and processing parameters are shown below.
 
 Overlay across different measurements or positions is not required.
 
@@ -539,14 +539,10 @@ Overlay across different measurements or positions is not required.
 - One **ZIP per frame**, built on request (typically a few hundred kB to < 10 MB).
 - One folder per position/sample: `<Location>_<SampleName>` (sample name sanitized for file systems), e.g. `Left-G_V2O5/`.
 - Files in **XDI** format (ASCII). Header contains the metadata; columns are the channels.
+- **Measured data only**, one file per raw sweep. Processed data (μ(E), χ(k), χ(R)) is not exported (removed in v2.7.0); it is only shown in the data viewer.
 - File name: `<Barcode>_<MeasNo>_<Location>_<Element>_<Edge>_<Type>_<BatchNo>_<SweepNo>.xdi`
   - MeasNo and BatchNo without leading zeros; SweepNo 3 digits zero-padded.
-  - Example raw: `AAAA-AABC_7_Left-G_V_K_EXAFS_1_002.xdi`
-  - Processed (§11.2, computed at export time for each sweep's default spectrum): up to three files per sweep, since the x-axes differ:
-    - `AAAA-AABC_7_Left-G_V_K_EXAFS_1_002_proc_mu.xdi` (energy, μ, pre-edge, post-edge, background)
-    - `AAAA-AABC_7_Left-G_V_K_EXAFS_1_002_proc_chi.xdi` (k, k²χ)
-    - `AAAA-AABC_7_Left-G_V_K_EXAFS_1_002_proc_chir.xdi` (R, |χ(R)|, Re, Im)
-  - Steps that are not possible for a sweep are left out (no processed files at all if not even the normalisation works).
+  - Example: `AAAA-AABC_7_Left-G_V_K_EXAFS_1_002.xdi`
 - Example: Left-A has Cu K EXAFS (transmission); Left-B has Cu K EXAFS (transmission) and Cu K EXAFS (SDD). Left-B's SDD measurement is re-measured, giving batch 2. Files:
   ```
   Left-A_<sample>/AAAA-AABC_1_Left-A_Cu_K_EXAFS_1_001.xdi
@@ -603,7 +599,7 @@ SLAC's reverse proxy (HAProxy, load balanced) terminates TLS and forwards
 | 2 | MongoDB backups: who, how often, where. | TBD |
 | 3 | SDD dead-time: ROI rates are **not** dead-time corrected (confirmed 2026-10-17). The instrument sends `ICR_n`, `OCR_n`, `LiveTime_n` and the dead-time factor `DTF_n` per element (§11.1, decided 2026-11-12); the portal corrects with `DTF_n` (§11.3, v2.6.0). | Done |
 | 4 | Email notifications: specified in §6.8 and §4.3. Slack notifications for staff. | Email decided; Slack later |
-| 5 | Processed XDI files: `…_proc_mu.xdi`, `…_proc_chi.xdi` and `…_proc_chir.xdi` (§11.5). | Decided |
+| 5 | Processed XDI files (`…_proc_mu/chi/chir.xdi`): exported until v2.6.0, removed in v2.7.0; the export holds the measured data only (§11.5). | Decided |
 | 10 | Energy alignment (e.g. to the reference ln(i1/i2)) and user-adjustable processing parameters. | Later |
 | 6 | Element/edge restriction to beamline energy range. | Done (§5.3, Admin → Beamline) |
 | 7 | Plate-type catalog editing UI. | Later |

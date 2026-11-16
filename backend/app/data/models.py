@@ -70,6 +70,8 @@ class SweepInfo(BaseModel):
     # Derived spectra that can be computed from the channels (§11.3).
     spectra: list[str]
     uploaded_at: datetime
+    # metadata.time_stamp_0 as sent by the control software (e.g. "2026-11-13_13-47-27").
+    time_stamp_0: str | None = None
 
 
 def sweep_info(doc: dict[str, Any]) -> SweepInfo:
@@ -79,6 +81,7 @@ def sweep_info(doc: dict[str, Any]) -> SweepInfo:
     else:
         names = [c["name"] for c in doc["channels"]]
         points = len(doc["channels"][0]["values"]) if doc["channels"] else 0
+    time_stamp = (doc.get("metadata") or {}).get("time_stamp_0")
     return SweepInfo(
         id=str(doc["_id"]),
         measurement_id=str(doc["measurement_id"]),
@@ -92,4 +95,5 @@ def sweep_info(doc: dict[str, Any]) -> SweepInfo:
         channels=names,
         spectra=spectra.available(names),
         uploaded_at=doc["uploaded_at"],
+        time_stamp_0=time_stamp if isinstance(time_stamp, str) else None,
     )

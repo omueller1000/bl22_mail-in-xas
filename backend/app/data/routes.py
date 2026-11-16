@@ -83,6 +83,7 @@ async def list_frame_sweeps(barcode: str, user: CurrentUser, db: Db) -> list[Swe
                 "sweep_no": 1,
                 "measured": 1,
                 "uploaded_at": 1,
+                "metadata.time_stamp_0": 1,
                 "channel_names": "$channels.name",
                 "points": {"$size": {"$ifNull": [{"$first": "$channels.values"}, []]}},
             }
@@ -187,12 +188,12 @@ async def process_sweeps(
     responses={200: {"content": {"application/zip": {}}}},
 )
 async def export_frame(barcode: str, user: CurrentUser, db: Db) -> Response:
-    """All sweeps of a frame as XDI files in one ZIP, raw and processed (§11.5)."""
+    """All sweeps of a frame as XDI files in one ZIP, measured data only (§11.5)."""
     frame = await load_frame(db, barcode, user)
     if not await db[data.SWEEPS].count_documents({"frame": frame["_id"]}, limit=1):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This frame has no data yet")
     names: dict[Any, str] = {}
-    archive = FrameZip(await settings.current(db))
+    archive = FrameZip()
     cursor = (
         db[data.SWEEPS]
         .find({"frame": frame["_id"]})

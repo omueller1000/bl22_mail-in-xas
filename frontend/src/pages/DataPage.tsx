@@ -1,13 +1,13 @@
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Card,
   Checkbox,
   Grid,
   Group,
   Loader,
+  ScrollArea,
   SegmentedControl,
   Select,
   Stack,
@@ -20,7 +20,7 @@ import { IconDownload } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
-import type { ProcessedSpectrum, SweepInfo } from "../api/client";
+import type { ProcessedSpectrum, SweepDetail, SweepInfo } from "../api/client";
 import {
   type CurveSpec,
   exportUrl,
@@ -28,7 +28,7 @@ import {
   useMergedCurve,
   useProcessed,
   useSweepCurves,
-  useSweepDetail,
+  useSweepDetails,
 } from "../api/data";
 import { useFrame } from "../api/frames";
 import { useMeasurementOptions } from "../api/measurements";
@@ -121,30 +121,24 @@ function Viewer({
 }) {
   const { data: options } = useMeasurementOptions();
 
-  // Measurements that have data, grouped by position (sweeps come sorted by position).
-  const measurements = useMemo(() => {
-    const byId = new Map<string, SweepInfo[]>();
-    for (const s of sweeps) byId.set(s.measurement_id, [...(byId.get(s.measurement_id) ?? []), s]);
-    return byId;
+  // One row per measurement and batch, in the order of the sweeps (position, number, batch).
+  const rows = useMemo(() => {
+    const byKey = new Map<string, SweepInfo[]>();
+    for (const s of sweeps) {
+      const key = rowKey(s);
+      byKey.set(key, [...(byKey.get(key) ?? []), s]);
+    }
+    return byKey;
   }, [sweeps]);
 
-  // Sweeps are sorted by position and measurement number: this is the position's first one.
-  const [measurementChoice, setMeasurementId] = useState<string | null>(
-    () => sweeps.find((s) => s.position === initialPosition)?.measurement_id ?? null,
-  );
-  const measurementId =
-    measurementChoice && measurements.has(measurementChoice)
-      ? measurementChoice
-      : sweeps[0]!.measurement_id;
-  // Never empty: every listed measurement has sweeps.
-  const ofMeasurement = measurements.get(measurementId)!;
-  const batches = [...new Set(ofMeasurement.map((s) => s.batch_no))];
-  const [batchChoice, setBatchChoice] = useState<number | null>(null);
-  const batch = batchChoice !== null && batches.includes(batchChoice) ? batchChoice : batches.at(-1)!;
-  const inBatch = useMemo(
-    () => ofMeasurement.filter((s) => s.batch_no === batch),
-    [ofMeasurement, batch],
-  );
+  // Opens on the last batch of the position's first measurement, or of the first measurement.
+  const [rowChoice, setRow] = useState<string | null>(() => {
+    const start = sweeps.find((s) => s.position === initialPosition) ?? sweeps[0]!;
+    return rowKey(sweeps.filter((s) => s.measurement_id === start.measurement_id).at(-1)!);
+  });
+  const selected = rowChoice && rows.has(rowChoice) ? rowChoice : rows.keys().next().value!;
+  // Never empty: every row has sweeps.
+  const inBatch = useMemo(() => rows.get(selected)!, [rows, selected]);
   const first = inBatch[0]!;
 
   const [viewChoice, setView] = useState<ViewKind>("spectrum");
@@ -158,9 +152,12 @@ function Viewer({
   const [parts, setParts] = useState({ real: false, imaginary: false });
 
   const channels = first.channels.filter((c) => c !== "energy");
-  // Without a derived spectrum only raw signals can be shown (and nothing processed).
-  const view: ViewKind = first.spectra.length ? viewChoice : "raw";
+  // Without a derived spectrum only raw signals and metadata can be shown (nothing processed).
+  const view: ViewKind =
+    first.spectra.length || viewChoice === "metadata" ? viewChoice : "raw";
   const processedView = PROCESSED_VIEWS.includes(view);
+  const metadataView = view === "metadata";
+  const spectrumView = !metadataView && view !== "raw";
   const spectrumOptions = baseSpectra(first);
   const baseSpectrum =
     spectrumChoice && spectrumOptions.includes(spectrumChoice)
@@ -173,9 +170,12 @@ function Viewer({
   const channel = channelChoice && channels.includes(channelChoice) ? channelChoice : channels[0];
   const name = view === "raw" ? channel : spectrum;
   const spec: CurveSpec | null =
-    processedView || !name ? null : { view: view === "raw" ? "raw" : "spectrum", name };
+    processedView || metadataView || !name
+      ? null
+      : { view: view === "raw" ? "raw" : "spectrum", name };
 
   const shown = useMemo(() => inBatch.filter((s) => !hidden.has(s.id)), [inBatch, hidden]);
+  const details = useSweepDetails(shown, metadataView);
   const curves = useSweepCurves(shown, spec);
   const mergedAll = useMergedCurve(inBatch, spec, mergeAll);
   const mergedChecked = useMergedCurve(shown, spec, mergeChecked);
@@ -213,17 +213,22 @@ function Viewer({
     mergeChecked,
     mergedChecked.data,
   ]);
-  const loading = processedView
-    ? processed.isLoading
-    : curves.isLoading ||
-      (mergeAll && mergedAll.isLoading) ||
-      (mergeChecked && mergedChecked.isLoading);
-  const failed = processedView
-    ? processed.error
-    : (curves.error ?? mergedAll.error ?? mergedChecked.error);
+  const loading = metadataView
+    ? details.isLoading
+    : processedView
+      ? processed.isLoading
+      : curves.isLoading ||
+        (mergeAll && mergedAll.isLoading) ||
+        (mergeChecked && mergedChecked.isLoading);
+  const failed = metadataView
+    ? details.error
+    : processedView
+      ? processed.error
+      : (curves.error ?? mergedAll.error ?? mergedChecked.error);
   const [xLabel, yLabel] = axisLabels(view, name);
   // "Merge all sweeps" does not depend on which sweeps are checked.
-  const nothingToPlot = shown.length === 0 && (processedView || !(mergeAll && inBatch.length > 1));
+  const nothingToPlot =
+    shown.length === 0 && (processedView || metadataView || !(mergeAll && inBatch.length > 1));
 
   const toggle = (id: string) =>
     setHidden((current) => {
@@ -233,48 +238,19 @@ function Viewer({
       return next;
     });
 
-  const measurementOptions = useMemo(() => {
-    const groups = new Map<string, { value: string; label: string }[]>();
-    for (const [id, list] of measurements) {
-      const s = list[0]!;
-      const group = `${s.position} · ${sampleNames[s.position] ?? "sample"}`;
-      const label = `#${s.number} · ${describeMeasurement(s.measured, options)}`;
-      groups.set(group, [...(groups.get(group) ?? []), { value: id, label }]);
-    }
-    return [...groups].map(([group, items]) => ({ group, items }));
-  }, [measurements, sampleNames, options]);
-
   return (
     <Stack>
-      <Group align="end" wrap="wrap">
-        <Select
-          label="Measurement"
-          data={measurementOptions}
-          value={measurementId}
-          onChange={(value) => value && setMeasurementId(value)}
-          allowDeselect={false}
-          w={{ base: "100%", sm: 460 }}
-        />
-        <Select
-          label="Batch"
-          data={batches.map((b) => ({ value: String(b), label: `Batch ${b}` }))}
-          value={String(batch)}
-          onChange={(value) => value && setBatchChoice(Number(value))}
-          allowDeselect={false}
-          w={120}
-        />
-      </Group>
       <Group align="end" wrap="wrap">
         <SegmentedControl
           value={view}
           onChange={(value) => setView(value as ViewKind)}
-          data={(["spectrum", "raw", "mu", "chi", "chir"] as const).map((v) => ({
+          data={(["spectrum", "raw", "mu", "chi", "chir", "metadata"] as const).map((v) => ({
             value: v,
             label: VIEW_LABELS[v],
-            disabled: v !== "raw" && first.spectra.length === 0,
+            disabled: v !== "raw" && v !== "metadata" && first.spectra.length === 0,
           }))}
         />
-        {view !== "raw" && first.spectra.length > 0 && (
+        {spectrumView && first.spectra.length > 0 && (
           <Select
             aria-label="Spectrum"
             data={spectrumOptions.map((s) => ({ value: s, label: SPECTRUM_LABELS[s] ?? s }))}
@@ -284,7 +260,7 @@ function Viewer({
             w={300}
           />
         )}
-        {view !== "raw" && canCorrect && (
+        {spectrumView && canCorrect && (
           <Switch
             label="Dead-time correction"
             checked={deadTime}
@@ -355,6 +331,10 @@ function Viewer({
                       ? `Processing sweep ${shown[0]!.sweep_no}.`
                       : "Check the sweeps to process; several are merged first."}
                 </Text>
+              ) : metadataView ? (
+                <Text size="xs" c="dimmed" mt="xs">
+                  One column per checked sweep.
+                </Text>
               ) : (
                 <>
                   <Switch
@@ -393,19 +373,148 @@ function Viewer({
             )}
             {nothingToPlot ? (
               <Text c="dimmed" ta="center" py="xl">
-                {processedView
+                {processedView || metadataView
                   ? "Select at least one sweep."
                   : "Select at least one sweep, or merge all sweeps."}
               </Text>
+            ) : metadataView ? (
+              <MetadataTable sweeps={shown} details={details.data} />
             ) : (
-              <Chart traces={traces} xLabel={xLabel} yLabel={yLabel} />
+              <Chart traces={traces} xLabel={xLabel} yLabel={yLabel} height={PLOT_HEIGHT} />
             )}
           </Card>
         </Grid.Col>
       </Grid>
+      <MeasurementTable
+        rows={rows}
+        selected={selected}
+        onSelect={setRow}
+        describe={(s) => describeMeasurement(s.measured, options)}
+        sampleNames={sampleNames}
+      />
       {processedView && processed.data && <ProcessingCard result={processed.data} />}
-      <MetadataCard sweeps={inBatch} />
     </Stack>
+  );
+}
+
+const rowKey = (s: SweepInfo) => `${s.measurement_id}:${s.batch_no}`;
+
+// Same height as the chart, so switching views does not move the page.
+const PLOT_HEIGHT = 460;
+
+/** Metadata of the checked sweeps side by side: what was measured, then as uploaded. */
+function MetadataTable({
+  sweeps,
+  details,
+}: {
+  sweeps: SweepInfo[];
+  details: (SweepDetail | undefined)[];
+}) {
+  const columns = details.map(
+    (d): Record<string, unknown> =>
+      d ? { ...d.sweep.measured, points: d.sweep.points, ...d.metadata } : {},
+  );
+  // Every key of any sweep, in the order they first appear.
+  const keys = [...new Set(columns.flatMap((c) => Object.keys(c)))];
+  const show = (value: unknown) =>
+    value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+
+  return (
+    <ScrollArea h={PLOT_HEIGHT}>
+      <Table striped stickyHeader withColumnBorders fz="sm" verticalSpacing={2}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th />
+            {sweeps.map((s) => (
+              <Table.Th key={s.id}>Sweep {s.sweep_no}</Table.Th>
+            ))}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {keys.map((key) => (
+            <Table.Tr key={key}>
+              <Table.Td c="dimmed">{key}</Table.Td>
+              {columns.map((c, i) => (
+                <Table.Td key={sweeps[i]!.id} style={{ wordBreak: "break-word" }}>
+                  {show(c[key])}
+                </Table.Td>
+              ))}
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </ScrollArea>
+  );
+}
+
+/** The control software's yyyy-mm-dd_HH-MM-ss (or _HH_MM_ss) as "yyyy-mm-dd HH:MM:ss"; other
+ * values are shown as sent. Local time at the beamline, never converted to another time zone. */
+function formatTimeStamp(value: string | null | undefined): string {
+  const m = value?.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})[-_:](\d{2})[-_:](\d{2})$/);
+  return m ? `${m[1]} ${m[2]}:${m[3]}:${m[4]}` : (value ?? "—");
+}
+
+/** The measured data of the frame: one row per measurement and batch; a click selects it. */
+function MeasurementTable({
+  rows,
+  selected,
+  onSelect,
+  describe,
+  sampleNames,
+}: {
+  rows: Map<string, SweepInfo[]>;
+  selected: string;
+  onSelect: (key: string) => void;
+  describe: (sweep: SweepInfo) => string;
+  sampleNames: Record<string, string>;
+}) {
+  // Rows come grouped by location; every other location gets a subtle background.
+  let group = 0;
+  let previous: string | undefined;
+  return (
+    <Card withBorder p={0}>
+      <Table highlightOnHover fz="sm">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Location</Table.Th>
+            <Table.Th>Sample</Table.Th>
+            <Table.Th>Measurement</Table.Th>
+            <Table.Th>Sweeps</Table.Th>
+            <Table.Th>Started</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {[...rows].map(([key, list]) => {
+            const s = list[0]!;
+            // Location and sample only on the first row of each location.
+            const firstOfGroup = s.position !== previous;
+            if (previous !== undefined && firstOfGroup) group++;
+            previous = s.position;
+            const background =
+              key === selected
+                ? "var(--mantine-color-blue-light)"
+                : group % 2 === 1
+                  ? "var(--mantine-color-default-hover)"
+                  : undefined;
+            return (
+              <Table.Tr
+                key={key}
+                onClick={() => onSelect(key)}
+                aria-selected={key === selected}
+                bg={background}
+                style={{ cursor: "pointer" }}
+              >
+                <Table.Td>{firstOfGroup && s.position}</Table.Td>
+                <Table.Td>{firstOfGroup && (sampleNames[s.position] ?? "—")}</Table.Td>
+                <Table.Td>{describe(s)}</Table.Td>
+                <Table.Td>{list.length}</Table.Td>
+                <Table.Td>{formatTimeStamp(s.time_stamp_0)}</Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </Card>
   );
 }
 
@@ -474,48 +583,6 @@ function ProcessingCard({ result }: { result: ProcessedSpectrum }) {
             <KeyValues values={result.parameters} />
           </Grid.Col>
         </Grid>
-      </Stack>
-    </Card>
-  );
-}
-
-function MetadataCard({ sweeps }: { sweeps: SweepInfo[] }) {
-  const [choice, setChoice] = useState<string | null>(null);
-  const sweepId = choice && sweeps.some((s) => s.id === choice) ? choice : sweeps[0]!.id;
-  const { data: detail } = useSweepDetail(sweepId);
-
-  return (
-    <Card withBorder>
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Text fw={600}>
-            Metadata{" "}
-            {detail && (
-              <Badge size="xs" variant="light" color="gray">
-                {detail.sweep.points} points
-              </Badge>
-            )}
-          </Text>
-          <Select
-            aria-label="Metadata of sweep"
-            data={sweeps.map((s) => ({ value: s.id, label: `Sweep ${s.sweep_no}` }))}
-            value={sweepId}
-            onChange={setChoice}
-            allowDeselect={false}
-            w={140}
-          />
-        </Group>
-        {!detail ? (
-          <Loader size="sm" />
-        ) : (
-          <KeyValues
-            values={{
-              ...detail.sweep.measured,
-              uploaded: new Date(detail.sweep.uploaded_at).toLocaleString(),
-              ...detail.metadata,
-            }}
-          />
-        )}
       </Stack>
     </Card>
   );
