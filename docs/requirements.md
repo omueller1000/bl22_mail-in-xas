@@ -185,7 +185,7 @@ A **frame** is the physical holder; it carries a unique **barcode** and up to tw
 | `received` | Arrived at the facility, safety declared. |
 | `received_on_hold` | Arrived at the facility, safety **not** declared. Will not be measured. |
 | `external_storage` | Out of robot reach (glove box, desiccator, …). |
-| `internal_storage` | In robot reach; has a container (0–2) and slot (0–10). |
+| `internal_storage` | In robot reach; has a container (0–2) and slot (0–11). |
 | `scheduled` | Selected by the control software's scheduler. |
 | `loaded` | Loaded for measurement by the control software. |
 | `returning_to_user` | Marked for return; waits on the Shipping page for the next shipment to the user. |
@@ -385,7 +385,7 @@ Used for: **receive**, **to external storage** (also undoes "returning to user")
 
 Batch scanning is **not** allowed here.
 1. Scan one frame.
-2. Enter container (0–2) and slot (0–10).
+2. Enter container (0–2) and slot (0–11).
 3. Save. The backend rejects occupied slots and invalid transitions.
 
 ### 9.3 Shipping page ("Ready to ship")

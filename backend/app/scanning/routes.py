@@ -27,7 +27,7 @@ from app.users import repository as users
 router = APIRouter(tags=["scanning and storage"])
 
 CONTAINERS = 3  # containerId 0-2
-SLOTS = 11  # slotId 0-10
+SLOTS = 12  # slotId 0-11
 
 
 async def ensure_indexes(db: Database) -> None:

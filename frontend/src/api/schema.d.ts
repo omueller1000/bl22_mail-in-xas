@@ -1145,7 +1145,7 @@ export interface paths {
         };
         /**
          * Export Frame
-         * @description All sweeps of a frame as XDI files in one ZIP, raw and processed (§11.5).
+         * @description All sweeps of a frame as XDI files in one ZIP, measured data only (§11.5).
          */
         get: operations["export_frame"];
         put?: never;

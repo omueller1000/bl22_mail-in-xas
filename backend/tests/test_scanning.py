@@ -207,7 +207,14 @@ async def test_slot_must_be_free(client: AsyncClient, raw_db: Any) -> None:
     assert await state_of(client, second) == "external_storage"
 
 
-@pytest.mark.parametrize("slot", [{"container": 3, "slot": 0}, {"container": 0, "slot": 11}])
+async def test_last_slot(client: AsyncClient, raw_db: Any) -> None:
+    [code] = await frames_in(client, raw_db, "received")
+    response = await store(client, code, 2, 11)
+    assert response.status_code == 200, response.text
+    assert response.json()["storage"]["slot"] == 11
+
+
+@pytest.mark.parametrize("slot", [{"container": 3, "slot": 0}, {"container": 0, "slot": 12}])
 async def test_slot_range(client: AsyncClient, raw_db: Any, slot: dict[str, int]) -> None:
     [code] = await frames_in(client, raw_db, "received")
     response = await client.post(f"{API}/frames/{code}/internal-storage", json=slot)

@@ -37,7 +37,7 @@ import { FRAME_STATE_LABELS, formatDateTime, IN_PROGRESS_COLOR } from "../../mat
 import { FrameStateBadge } from "../../frames/FrameStateBadge";
 
 const CONTAINERS = [0, 1, 2];
-const SLOTS = [...Array(11).keys()]; // 0-10
+const SLOTS = [...Array(12).keys()]; // 0-11
 const STORABLE_STATES = ["received", "external_storage"];
 
 /** Internal storage (requirements §9.2, §9.4): one frame at a time into a free slot. */
