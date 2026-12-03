@@ -4,6 +4,7 @@ import {
   api,
   API_BASE_URL,
   ApiError,
+  type EmailNotificationsUpdate,
   type Me,
   type Profile,
   type Registration,
@@ -96,6 +97,16 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: Profile) => unwrap(await api.PUT("/users/me", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
+  });
+}
+
+/** Turn the owner or staff emails on or off (§4.4); saved immediately. */
+export function useUpdateNotifications() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: EmailNotificationsUpdate) =>
+      unwrap(await api.PUT("/users/me/notifications", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
   });
 }

@@ -44,6 +44,7 @@ export const TEST_USER: User = {
     postal_code: "94025",
     country: "USA",
   },
+  notifications: { owner: true, staff: true },
   created_at: "2026-10-12T00:00:00Z",
 };
 

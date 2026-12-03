@@ -26,7 +26,14 @@ from app.pagination import (
 from app.roles import Role
 from app.users import email_codes
 from app.users import repository as users
-from app.users.models import EmailCode, Profile, Registration, RoleUpdate, User
+from app.users.models import (
+    EmailCode,
+    EmailNotificationsUpdate,
+    Profile,
+    Registration,
+    RoleUpdate,
+    User,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -105,6 +112,19 @@ async def cancel_email_change(user: RegisteredUser, db: Db) -> User:
     if not users.email_confirmed(user):
         raise HTTPException(status.HTTP_409_CONFLICT, "Confirm your email address first")
     doc = await users.clear_pending_email(db, user["_id"])
+    assert doc is not None
+    return users.to_model(doc)
+
+
+@router.put("/me/notifications")
+async def update_notifications(
+    body: EmailNotificationsUpdate, user: RegisteredUser, db: Db
+) -> User:
+    """Turn automated emails on or off. Staff emails exist for Operators and Admins only."""
+    changes = body.model_dump(exclude_none=True)
+    if "staff" in changes and not Role(user["role"]).includes(Role.OPERATOR):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Operators and Admins get staff emails")
+    doc = await users.set_notifications(db, user["_id"], changes) if changes else user
     assert doc is not None
     return users.to_model(doc)
 

@@ -1,6 +1,7 @@
 """Notification emails for frame and request events (requirements §6.8).
 
-Called after the change has been saved. Only confirmed addresses receive notifications.
+Called after the change has been saved. Only confirmed addresses receive notifications, and
+only if the user has not turned that kind off (owner or staff emails, §4.4).
 """
 
 from collections import defaultdict
@@ -20,15 +21,20 @@ def _confirmed(user: dict[str, Any] | None) -> bool:
     return bool(user) and users.email_confirmed(user)  # type: ignore[arg-type]
 
 
+def _owner_wants(user: dict[str, Any] | None) -> bool:
+    """Confirmed address and emails about the user's own frames turned on."""
+    return _confirmed(user) and users.wants_email(user, "owner")  # type: ignore[arg-type]
+
+
 async def _operators(db: Database) -> list[dict[str, str]]:
-    """All Operator and Admin accounts with a confirmed address."""
+    """All Operator and Admin accounts with a confirmed address and staff emails turned on."""
     docs = await db[users.COLLECTION].find({"role": {"$in": ["operator", "admin"]}}).to_list()
-    return [outbox.recipient(u) for u in docs if _confirmed(u)]
+    return [outbox.recipient(u) for u in docs if _confirmed(u) and users.wants_email(u, "staff")]
 
 
 async def _owner(db: Database, frame: dict[str, Any]) -> dict[str, Any] | None:
     owner = await users.get_by_id(db, frame["owner_id"]) if frame.get("owner_id") else None
-    return owner if _confirmed(owner) else None
+    return owner if _owner_wants(owner) else None
 
 
 async def material_request_submitted(
@@ -57,7 +63,7 @@ async def shipped(db: Database, frames: list[dict[str, Any]]) -> None:
         by_owner[frame.get("owner_id")].append(frame)
     for owner_id, docs in by_owner.items():
         owner = await users.get_by_id(db, owner_id) if owner_id else None
-        if not _confirmed(owner):
+        if not _owner_wants(owner):
             continue
         assert owner is not None
         new = [d for d in docs if d["state"] == FrameState.SHIPPED_TO_USER.value]
@@ -94,7 +100,7 @@ async def received(db: Database, frame: dict[str, Any]) -> None:
 async def on_hold(db: Database, frame: dict[str, Any]) -> None:
     owner = await users.get_by_id(db, frame["owner_id"]) if frame.get("owner_id") else None
     owner_name = owner["name"] if owner else "unknown user"
-    if owner and _confirmed(owner):
+    if owner and _owner_wants(owner):
         await outbox.enqueue(
             db,
             "on_hold",
@@ -123,7 +129,7 @@ async def measurement_done(db: Database, barcode: str) -> None:
         return
     owner = await users.get_by_id(db, frame["owner_id"]) if frame.get("owner_id") else None
     owner_name = owner["name"] if owner else "unknown user"
-    if owner and _confirmed(owner):
+    if owner and _owner_wants(owner):
         await outbox.enqueue(
             db,
             "frame_complete",

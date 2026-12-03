@@ -1,7 +1,7 @@
 """Database access for the users collection."""
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -28,6 +28,11 @@ async def ensure_indexes(db: Database) -> None:
 def email_confirmed(doc: dict[str, Any]) -> bool:
     # Accounts created before email confirmation existed have no flag: they count as confirmed.
     return doc.get("email_confirmed", True) is not False
+
+
+def wants_email(doc: dict[str, Any], kind: Literal["owner", "staff"]) -> bool:
+    # Accounts that never changed the setting get every email.
+    return (doc.get("notifications") or {}).get(kind, True) is not False
 
 
 def to_model(doc: dict[str, Any]) -> User:
@@ -103,6 +108,17 @@ async def clear_pending_email(db: Database, user_id: ObjectId) -> dict | None:
     return await db[COLLECTION].find_one_and_update(
         {"_id": user_id},
         {"$unset": {"pending_email": "", "email_code": ""}},
+        return_document=ReturnDocument.AFTER,
+    )
+
+
+async def set_notifications(
+    db: Database, user_id: ObjectId, changes: dict[str, bool]
+) -> dict | None:
+    fields = {f"notifications.{kind}": on for kind, on in changes.items()}
+    return await db[COLLECTION].find_one_and_update(
+        {"_id": user_id},
+        {"$set": {**fields, "updated_at": datetime.now(UTC)}},
         return_document=ReturnDocument.AFTER,
     )
 

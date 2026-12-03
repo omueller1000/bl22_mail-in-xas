@@ -107,6 +107,7 @@ Every state change and status change records **who** (user ORCID iD or service-c
 | Affiliation | yes | |
 | Shipping address | yes | Exactly one. Fields: c/o (optional), street (1–2 lines), city, state/province (optional), postal code (text, optional), country. Must accept international addresses. |
 | Role | yes | Default User. |
+| Email notifications | auto | On by default; see §4.4. |
 | Created at | auto | |
 
 All fields except ORCID iD and name are editable by the user afterwards.
@@ -124,6 +125,15 @@ All fields except ORCID iD and name are editable by the user afterwards.
 - **Changing the email** in the account requires confirming the new address; until then the old address stays in use.
 - No emails other than the confirmation code are sent to an unconfirmed address.
 - All accounts existing before this feature are test accounts with fake addresses; no migration is needed.
+
+### 4.4 Email notifications setting
+
+- **My Account** shows an **Email** row below Role with switches that save immediately:
+  - every account: **emails about my frames** (the owner emails of §6.8);
+  - Operators and Admins also: **staff emails** (the Operators column of §6.8).
+- Both are on by default, also for accounts created before this setting existed.
+- Confirmation codes (§4.3) are always sent.
+- **All Users** shows each account's setting in a Notifications column ("User: on/off", for staff also "Operator: on/off"), so staff know who will not be notified.
 
 ---
 
@@ -269,7 +279,7 @@ Email notifications: §6.8.
 
 ### 6.8 Email notifications
 
-Sent **immediately** (via an outbox in the database and a background sender, with retries; web requests never wait for the mail server). No user preferences: users receive all notifications meant for them.
+Sent **immediately** (via an outbox in the database and a background sender, with retries; web requests never wait for the mail server). Each account can turn off the emails about its own frames and, for Operators and Admins, the staff emails (§4.4).
 
 | Event | Trigger | User (owner) | Operators |
 |---|---|---|---|
@@ -279,7 +289,7 @@ Sent **immediately** (via an outbox in the database and a background sender, wit
 | Frame on hold | receive → `received_on_hold` | ✓ (what is missing) | ✓ |
 | Frame complete (data ready) | every measurement on the frame is `done` and has data | ✓ with a link to the data page | ✓ |
 
-- **Operators** = all accounts with the Operator or Admin role.
+- **Operators** = all accounts with the Operator or Admin role that have staff emails turned on.
 - No emails about measurement errors: the control software notifies staff about errors itself.
 - **From:** "BL22" with a no-reply sender address; no reply-to (the mail server cannot receive mail). Each email says that replies are not read and has a footer linking to the beamline website, https://www-ssrl.slac.stanford.edu/ssrl/web/beam-lines/2-2 (contact details to be added later).
 - Plain text plus simple HTML, with links into the portal.
@@ -422,7 +432,7 @@ Base path: `/mail-in-xas/api` (prod), `/mail-in-xas/dev/api` (dev). The list bel
 | Area | Endpoints (indicative) | Access |
 |---|---|---|
 | Auth | `GET /auth/orcid/login`, `GET /auth/orcid/callback`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/dev-login` (dev only) | public / any |
-| Account | `POST /users` (create account after first login), `GET/PUT /users/me` | User |
+| Account | `POST /users` (create account after first login), `GET/PUT /users/me`, `PUT /users/me/notifications` (owner / staff switches, §4.4) | User |
 | Users | `GET /users`, `GET /users/{id}` | Operator |
 | Roles | `PUT /users/{id}/role` | Admin |
 | Service clients | `GET/POST /service-clients`, `POST /service-clients/{id}/keys`, `DELETE /service-clients/{id}/keys/{keyId}` | Admin |

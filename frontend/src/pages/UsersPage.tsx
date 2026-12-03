@@ -43,6 +43,11 @@ export function UsersPage() {
       ),
     },
     {
+      key: "notifications",
+      label: "Notifications",
+      render: (user) => <NotificationSetting user={user} />,
+    },
+    {
       key: "role",
       label: "Role",
       render: (user) =>
@@ -87,6 +92,25 @@ export function UsersPage() {
         empty="No users match."
       />
     </Stack>
+  );
+}
+
+/** Which automated emails the user gets (§4.4); staff emails only exist for staff. */
+function NotificationSetting({ user }: { user: User }) {
+  const { owner, staff } = user.notifications;
+  return (
+    <>
+      <OnOff label="User" on={owner} />
+      {hasRole(user.role, "operator") && <OnOff label="Operator" on={staff} />}
+    </>
+  );
+}
+
+function OnOff({ label, on }: { label: string; on: boolean }) {
+  return (
+    <Text size="sm" c={on ? undefined : "red"}>
+      {label}: {on ? "on" : "off"}
+    </Text>
   );
 }
 

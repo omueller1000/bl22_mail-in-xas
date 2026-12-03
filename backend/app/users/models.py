@@ -46,6 +46,20 @@ class Registration(Profile):
     name: Name | None = None
 
 
+class EmailNotifications(BaseModel):
+    """Automated emails the user wants (§6.8). Confirmation codes are always sent."""
+
+    # About the user's own frames: shipped, arrived, on hold, complete.
+    owner: bool = True
+    # To all Operators and Admins: material requests, frames on hold, frames complete.
+    staff: bool = True
+
+
+class EmailNotificationsUpdate(_Model):
+    owner: bool | None = None
+    staff: bool | None = None
+
+
 class User(BaseModel):
     id: str
     orcid: str
@@ -59,6 +73,7 @@ class User(BaseModel):
     phone: str
     affiliation: str
     shipping_address: Address
+    notifications: EmailNotifications = EmailNotifications()
     created_at: datetime
 
 

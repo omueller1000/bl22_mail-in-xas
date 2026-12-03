@@ -136,6 +136,49 @@ async def test_frame_journey_emails(client: AsyncClient, raw_db: Any) -> None:
     assert back["data"]["frames"] == [] and back["data"]["plates"] == []
 
 
+# --- notification settings (§4.4) -----------------------------------------------------------
+
+
+async def notifications(client: AsyncClient, **changes: bool) -> Any:
+    return await client.put(f"{API}/users/me/notifications", json=changes)
+
+
+async def test_notification_settings(client: AsyncClient) -> None:
+    user = await login_as(client, orcid(1))
+    assert user["notifications"] == {"owner": True, "staff": True}
+    off = await notifications(client, owner=False)
+    assert off.status_code == 200 and off.json()["notifications"]["owner"] is False
+    # Users get no staff emails, so they cannot switch them.
+    assert (await notifications(client, staff=False)).status_code == 403
+
+    await login_as(client, orcid(2), role="operator")
+    staff_off = (await notifications(client, staff=False)).json()["notifications"]
+    assert staff_off == {"owner": True, "staff": False}
+    users = (await client.get(f"{API}/users")).json()["items"]
+    assert {u["orcid"]: u["notifications"]["owner"] for u in users}[orcid(1)] is False
+
+
+async def test_switched_off_emails_are_not_sent(client: AsyncClient, raw_db: Any) -> None:
+    await login_as(client, orcid(2), role="operator")
+    await notifications(client, staff=False)
+    await login_as(client, orcid(1))
+    await client.post(f"{API}/material-requests", json={"plates": [], "frames": 2})
+    assert await outbox(raw_db, "material_request") == []
+
+    codes = await issue_frames(client, orcid(1), count=1)
+    await login_as(client, orcid(1))
+    await notifications(client, owner=False)
+    await login_as(client, orcid(9), role="operator")
+    await client.post(f"{API}/frames/ship", json={"barcodes": codes})
+    assert await outbox(raw_db, "shipped") == []
+    await client.post(f"{API}/scans/apply", json={"action": "receive", "barcodes": codes})
+    assert await outbox(raw_db, "on_hold") == []
+    # The other operators still get staff emails; operator 2 does not.
+    [staff] = await outbox(raw_db, "on_hold_staff")
+    operators = await raw_db.users.count_documents({"role": {"$in": ["operator", "admin"]}})
+    assert len(staff["to"]) == operators - 1
+
+
 def test_shipment_email_lists_new_material_and_returned_frames() -> None:
     data = {
         "name": "Ada",

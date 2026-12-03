@@ -205,6 +205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Notifications
+         * @description Turn automated emails on or off. Staff emails exist for Operators and Admins only.
+         */
+        put: operations["update_notifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{user_id}": {
         parameters: {
             query?: never;
@@ -1483,6 +1503,29 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * EmailNotifications
+         * @description Automated emails the user wants (§6.8). Confirmation codes are always sent.
+         */
+        EmailNotifications: {
+            /**
+             * Owner
+             * @default true
+             */
+            owner: boolean;
+            /**
+             * Staff
+             * @default true
+             */
+            staff: boolean;
+        };
+        /** EmailNotificationsUpdate */
+        EmailNotificationsUpdate: {
+            /** Owner */
+            owner?: boolean | null;
+            /** Staff */
+            staff?: boolean | null;
+        };
         /** FailedMeasurement */
         FailedMeasurement: {
             /** Position */
@@ -2425,6 +2468,13 @@ export interface components {
             affiliation: string;
             shipping_address: components["schemas"]["Address"];
             /**
+             * @default {
+             *       "owner": true,
+             *       "staff": true
+             *     }
+             */
+            notifications: components["schemas"]["EmailNotifications"];
+            /**
              * Created At
              * Format: date-time
              */
@@ -2859,6 +2909,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    update_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailNotificationsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
