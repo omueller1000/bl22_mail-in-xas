@@ -23,6 +23,17 @@ import { type Audience, formatDate, REQUEST_STATE } from "../materials/labels";
 import { frameRange, PLATE_IMAGES } from "../materials/plates";
 import { PlateList } from "../materials/RequestSummary";
 
+// How the request form offers each plate type; elsewhere the catalog names are used.
+const PLATE_OFFERS: Record<string, { label: string; description: string }> = {
+  "8-circle": { label: "Pellets", description: "Ideal for 8x 7mm pellets" },
+  "8-slot": { label: "Powders", description: "Ideal for powders. 8x slots 18mm wide 3mm tall" },
+  "8-circle-gas": {
+    label: "Special",
+    description:
+      "Built for air sensitive samples. Capacity for 8x 7mm pellets. Please ask us about it.",
+  },
+};
+
 /** Users request empty plates and frames (requirements §7). */
 export function MaterialsPage() {
   const { data: plateTypes, isPending } = usePlateTypes();
@@ -75,13 +86,16 @@ function RequestForm({ plateTypes }: { plateTypes: PlateType[] }) {
         </Text>
         <SimpleGrid cols={{ base: 1, xs: 3 }}>
           {plateTypes.map((type) => (
-            <Stack key={type.id} gap={4} align="center">
+            // Full row height, with the description taking up the slack: the inputs line up.
+            <Stack key={type.id} gap={4} align="center" h="100%">
               <Image src={PLATE_IMAGES[type.id]} h={110} w="auto" fit="contain" alt={type.name} />
               <NumberInput
-                label={type.name}
-                description={
-                  type.blocks_other_side ? "Needs a frame of its own" : `${type.positions.length} positions`
-                }
+                label={PLATE_OFFERS[type.id]?.label ?? type.name}
+                description={PLATE_OFFERS[type.id]?.description ?? `${type.positions.length} positions`}
+                styles={{
+                  root: { flex: 1, display: "flex", flexDirection: "column" },
+                  description: { flex: 1 },
+                }}
                 min={0}
                 max={200}
                 allowDecimal={false}
@@ -89,7 +103,7 @@ function RequestForm({ plateTypes }: { plateTypes: PlateType[] }) {
                 onChange={(value) =>
                   setQuantities((q) => ({ ...q, [type.id]: typeof value === "number" ? value : 0 }))
                 }
-                w={160}
+                w={200}
               />
             </Stack>
           ))}

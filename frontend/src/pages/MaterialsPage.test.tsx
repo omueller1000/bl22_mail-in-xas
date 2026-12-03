@@ -60,10 +60,10 @@ describe("MaterialsPage", () => {
         json({ id: "r1", number: 7, state: "submitted" }, 201),
     });
     renderWithProviders(<MaterialsPage />);
-    await screen.findByText("8-Circle");
+    await screen.findByText("Pellets");
 
-    await setNumber("8-Circle", "2");
-    await setNumber("8-Circle-Gas", "1");
+    await setNumber("Pellets", "2");
+    await setNumber("Special", "1");
     // 1 gas plate + 2 others => between 2 and 3 frames; 1 is too few.
     await setNumber("Frames", "1");
     expect(screen.getByText("Between 2 and 3 for these plates")).toBeInTheDocument();

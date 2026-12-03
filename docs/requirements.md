@@ -310,6 +310,7 @@ Sent **immediately** (via an outbox in the database and a background sender, wit
   - frames M with **N_gas + ⌈(ΣN − N_gas) / 2⌉ ≤ M ≤ ΣN**, where N_gas is the number of plates that block the other side (8-Circle-Gas), since each of them needs a frame of its own
   - a request may contain **frames only** (ΣN = 0); then M ≥ 1
   - plates, frames and screws are shipped; no return labels.
+- The request form offers the plate types by use, with the plate picture: **Pellets** (8-Circle, "Ideal for 8x 7mm pellets"), **Powders** (8-Slot, "Ideal for powders. 8x slots 18mm wide 3mm tall"), **Special** (8-Circle-Gas, "Built for air sensitive samples. Capacity for 8x 7mm pellets. Please ask us about it."). Elsewhere the catalog names are used.
 - States: `submitted` → `issued` → `fulfilled`, or `submitted` → `rejected`. All-or-nothing; no partial issuing.
 
   | State | Meaning | Operator sees | User sees |
